@@ -428,10 +428,31 @@ section h2 {
     font-family: 'Courier New', Courier, monospace;
     font-size: 0.95rem;
     outline: none;
+    margin-right: 10px;
 }
 
 .terminal-input::placeholder {
     color: #6d6d6d;
+}
+
+.terminal-send-btn {
+    background-color: #76b852;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+}
+
+.terminal-send-btn:hover {
+    background-color: #5daa3d;
+}
+
+.terminal-send-btn:active {
+    background-color: #4a8c2f;
 }
 
 .chat-message {
