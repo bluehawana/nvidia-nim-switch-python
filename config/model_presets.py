@@ -9,6 +9,15 @@ from config.settings import get_settings
 # Path to the current model configuration file
 CURRENT_MODEL_FILE = Path(__file__).parent / "current_model.json"
 
+# Grok models listed when XAI_API_KEY is set but the live list from
+# GET https://api.x.ai/v1/models hasn't been fetched. Override with XAI_MODELS.
+DEFAULT_XAI_MODELS = ["grok-4.7"]
+XAI_PREFIX = "xai/"
+
+
+def _xai_entry(model_id: str) -> Dict:
+    return {"id": f"{XAI_PREFIX}{model_id}", "object": "model", "created": 0, "owned_by": "xai"}
+
 
 class ModelPresetsManager:
     """Manages NVIDIA NIM model presets and current model selection."""
@@ -16,6 +25,7 @@ class ModelPresetsManager:
     def __init__(self):
         """Initialize the NVIDIA NIM model presets manager."""
         self.models_file = Path(__file__).parent.parent / "nvidia_nim_models.json"
+        self._xai_live_models: Optional[List[str]] = None
         self._load_models()
 
     def _load_models(self):
@@ -27,13 +37,30 @@ class ModelPresetsManager:
             # Fallback to empty model list if file not found
             self.model_data = {"object": "list", "data": []}
 
+    def set_xai_models(self, model_ids: List[str]) -> None:
+        """Store the Grok model ids fetched live from the xAI API."""
+        self._xai_live_models = list(model_ids)
+
+    def get_xai_models(self) -> List[Dict]:
+        """Grok models (ids prefixed "xai/"), or [] when XAI_API_KEY is not set."""
+        settings = get_settings()
+        if not settings.xai_api_key:
+            return []
+        if settings.xai_models.strip():
+            ids = [m.strip() for m in settings.xai_models.split(",") if m.strip()]
+        elif self._xai_live_models:
+            ids = self._xai_live_models
+        else:
+            ids = DEFAULT_XAI_MODELS
+        return [_xai_entry(i.removeprefix(XAI_PREFIX)) for i in ids]
+
     def get_available_models(self) -> List[Dict]:
-        """Get all available NVIDIA NIM models.
+        """Get all available models: NVIDIA NIM, plus Grok when xAI is configured.
 
         Returns:
-            List of NVIDIA NIM model dictionaries with id, object, created, and owned_by fields.
+            List of model dictionaries with id, object, created, and owned_by fields.
         """
-        return self.model_data.get("data", [])
+        return self.model_data.get("data", []) + self.get_xai_models()
 
     def get_current_model_id(self) -> str:
         """Get the currently selected NVIDIA NIM model ID.
@@ -111,6 +138,11 @@ class ModelPresetsManager:
                 target_model = model
                 break
 
+        # Any xai/ id is accepted: xAI adds models faster than any static list.
+        if not model_found and model_id.startswith(XAI_PREFIX) and get_settings().xai_api_key:
+            model_found = True
+            target_model = _xai_entry(model_id.removeprefix(XAI_PREFIX))
+
         if not model_found:
             raise ValueError(f"NVIDIA NIM Model '{model_id}' not found in available models")
 
@@ -126,7 +158,7 @@ class ModelPresetsManager:
             "object": target_model["object"],
             "created": target_model.get("created", 0),
             "owned_by": target_model.get("owned_by", "nvidia"),
-            "message": "NVIDIA NIM Model switched successfully",
+            "message": "Model switched successfully",
             "previous_model": previous_model,
             "settings": {
                 "temperature": get_settings().nvidia_nim_temperature,
