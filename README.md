@@ -1,241 +1,123 @@
 # NVIDIA NIM Switch
 
-**Switch between 180+ NVIDIA NIM models in under 1 second!**
-
-> **🎉 NEW: No Login Required!** Use `nim-claude` to start coding immediately with free NVIDIA NIM models. No Anthropic subscription, no authentication, no credit card needed!
+A local model gateway that lets Claude Code run against NVIDIA NIM models, with a web UI and API to switch between 180+ models in under a second, without restarting the proxy.
 
 ```
-Claude Code  ──→  Proxy (localhost:8089)  ──→  NVIDIA NIM
-                       ↓
-                  182 Models
-                 Switch in <1s
-                 NO LOGIN! 🚀
+Claude Code  -->  Proxy (localhost:8089)  -->  NVIDIA NIM API
+                  Anthropic Messages API       OpenAI-compatible
+                  model switch via UI/API      182 models listed
 ```
 
-[![Tests](https://img.shields.io/badge/tests-23%2F23%20passing-brightgreen)]()
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Models](https://img.shields.io/badge/working%20models-113%2F182%20(62%25)-success)](docs/MODEL_COMPATIBILITY.md)
 
----
+## Model compatibility
 
-## 📊 Model Compatibility
+All 182 models in the NVIDIA NIM catalogue were tested on February 4, 2026: **113 of 182 (62%) work** through the proxy; the other 69 require a paid tier or special access. Full list: [docs/MODEL_COMPATIBILITY.md](docs/MODEL_COMPATIBILITY.md).
 
-**113 out of 182 models (62%) confirmed working!**
+Working families include GLM-4.7, MiniMax M2.1, DeepSeek v3.1, Llama 3.1/3.2, Gemma 2/3, Phi 3/3.5, Mistral 7B and Qwen 2/2.5.
 
-We've tested all 182 NVIDIA NIM models. See the full compatibility report:
+## Features
 
-👉 **[View Model Compatibility Report](docs/MODEL_COMPATIBILITY.md)**
+- **Anthropic-compatible endpoint**: `POST /v1/messages` and `/v1/messages/count_tokens`, translated to NVIDIA NIM's OpenAI-compatible API, with streaming (SSE), tool calls and reasoning ("think") output
+- **Sub-second model switching** from the web UI or API; the active model is stored in `config/current_model.json`
+- **Web UI** at `http://localhost:8089/` with search, filters and speed indicators per model
+- **Rate limiting** and configurable sampling parameters through environment variables
+- **CLI helpers** (`nim-start`, `nim-claude`, `nim-switch`, ...) installed by `scripts/install_global.sh`
+- **Deployment**: Dockerfile, docker-compose, and guides for a VPS with systemd, Nginx and Cloudflare SSL
+- Optional Telegram bot interface (`messaging/`)
 
-**Quick Stats:**
-- ✅ 113 working models
-- ❌ 69 require paid tier or special access
-- 🧪 Tested: February 4, 2026
+## Tech stack
 
-**Top Working Models:**
-- GLM-4.7, MiniMax M2.1 (reasoning & large)
-- Llama 3.1/3.2 family (1B-8B)
-- Gemma 2 family (2B-9B)
-- Phi 3/3.5 family
-- Mistral 7B, Qwen 2/2.5 family
+Python 3.10+, FastAPI, Uvicorn, httpx, the OpenAI Python SDK (for NIM), Pydantic settings, aiolimiter, uv for dependency management, pytest.
 
----
+## Quick start (Linux / macOS / Windows via WSL2)
 
-## ✨ Features
-
-- 🔄 **180+ models** - Access entire NVIDIA NIM catalog
-- ⚡ **Sub-second switching** - Change models in <1s via web UI or API
-- 🚀 **No login required** - Start coding immediately with `nim-claude`
-- 🌐 **Beautiful interface** - Speed indicators (⚡🚀🐢), search, filters
-- 🔌 **RESTful API** - Full model management API
-- 🚀 **Production ready** - Docker, systemd, Nginx, SSL
-- 💻 **Cross-platform** - Linux, Mac, Windows (WSL2)
-- 💰 **100% Free** - No Anthropic subscription needed
-
----
-
-## 🚀 Quick Start
-
-### Windows Users (WSL2 Required)
-
-```powershell
-# 1. Install WSL2 (PowerShell as Admin)
-wsl --install
-# Reboot, then open "Ubuntu" from Start Menu
-
-# 2. In Ubuntu terminal:
-sudo apt update && sudo apt upgrade -y
-sudo apt install git -y
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc
-
-# 3. Clone and setup
-cd ~
+```bash
 git clone https://github.com/bluehawana/nvidia-nim-switch-python.git
 cd nvidia-nim-switch-python
-cp .env.example .env
-nano .env  # Add your NVIDIA API key
+cp .env.example .env          # set NVIDIA_NIM_API_KEY (get one at https://build.nvidia.com)
 
-# 4. Install and run
+curl -LsSf https://astral.sh/uv/install.sh | sh   # if uv is not installed
 uv sync
-./scripts/install_global.sh
+./scripts/install_global.sh   # installs the nim-* commands
 source ~/.bashrc
 nim-start
 ```
 
-**Get API Key**: https://build.nvidia.com/explore/discover
+Then open http://localhost:8089/ to pick a model.
 
-**Open in Windows browser**: http://localhost:8089/
-
-📖 **Detailed guide**: [Windows Installation](docs/WINDOWS_INSTALLATION.md)
-
----
-
-### Linux/Mac Users
+Run the server directly instead of via the helpers:
 
 ```bash
-# 1. Clone
-git clone https://github.com/bluehawana/nvidia-nim-switch-python.git
-cd nvidia-nim-switch-python
-
-# 2. Setup
-cp .env.example .env
-nano .env  # Add your NVIDIA API key
-
-# 3. Install uv (if needed)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc
-
-# 4. Install and run
-uv sync
-./scripts/install_global.sh
-source ~/.bashrc
-nim-start
+uv run python server.py --port 8089
+# or
+docker compose up -d          # reads NVIDIA_NIM_API_KEY from the environment
 ```
 
-**Get API Key**: https://build.nvidia.com/explore/discover
+On Windows, install WSL2 and Ubuntu first, then follow the same steps inside Ubuntu. See [docs/WINDOWS_INSTALLATION.md](docs/WINDOWS_INSTALLATION.md).
 
-**Open browser**: http://localhost:8089/
+### Configuration
 
-**Start coding**: `nim-claude` (no login required!)
+Only `NVIDIA_NIM_API_KEY` is required. Optional variables in `.env.example` include `MODEL` (default model), `NVIDIA_NIM_RATE_LIMIT` / `NVIDIA_NIM_RATE_WINDOW`, sampling parameters (`NVIDIA_NIM_TEMPERATURE`, `NVIDIA_NIM_MAX_TOKENS`, ...), `HOST` and `PORT`.
 
----
-
-## 🎯 Usage
+## Usage
 
 ```bash
-nim-start      # Start server
-nim-stop       # Stop server
-nim-status     # Check status
-nim-web        # Open web interface
-nim-claude     # Use with Claude Code (FREE - NO LOGIN!)
-nim-switch     # Quick model switch
+nim-start      # start the server
+nim-stop       # stop the server
+nim-status     # check status
+nim-web        # open the web UI
+nim-claude     # start Claude Code pointed at the local proxy
+nim-switch     # switch model from the command line
 ```
 
-**💡 Two Ways to Use Claude Code:**
+`nim-claude` starts Claude Code for that session only with `ANTHROPIC_BASE_URL=http://localhost:8089` and a placeholder token, so requests go to the local proxy and on to NVIDIA NIM using your NVIDIA API key. Your normal `claude` command and its configuration are not changed. See [docs/USE_WITH_CLAUDE_CODE.md](docs/USE_WITH_CLAUDE_CODE.md) and [docs/SWITCHING_BETWEEN_FREE_AND_PAID.md](docs/SWITCHING_BETWEEN_FREE_AND_PAID.md).
 
-1. **Free NVIDIA NIM** (Recommended) - `nim-claude`
-   - ✅ No login required - works immediately!
-   - ✅ 180+ free models (GLM 4.7, MiniMax 2.1, Llama, etc.)
-   - ✅ Perfect for learning, experimentation, backup
+### API
 
-2. **Anthropic Subscription** - `claude`
-   - 💰 Requires paid subscription + login
-   - ✅ Official Claude models (Sonnet 4.5, Opus 4.6)
-   - ✅ Higher rate limits
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/v1/messages` | Anthropic Messages API, proxied to the current NIM model |
+| `POST` | `/v1/messages/count_tokens` | Token count |
+| `GET` | `/v1/models` | List models |
+| `GET` | `/v1/models/current` | Current model |
+| `POST` | `/v1/models/switch` | Switch model |
+| `GET` | `/health` | Health check |
 
-**See [Switching Between Free and Paid](docs/SWITCHING_BETWEEN_FREE_AND_PAID.md) for details.**
+## Tests
 
-**Web Interface**: http://localhost:8089/
-
-**API Endpoints**:
-- `GET /v1/models` - List all models
-- `GET /v1/models/current` - Get current model
-- `POST /v1/models/switch` - Switch model
-
----
-
-## 📖 Documentation
-
-**Installation**:
-- [Windows (WSL2)](docs/WINDOWS_INSTALLATION.md) - Complete WSL2 setup
-- [Quick Start](docs/QUICK_START.md) - 5-minute guide
-
-**Usage**:
-- [User Guide](docs/USER_GUIDE.md) - Complete documentation
-- [No Login Required](docs/NO_LOGIN_REQUIRED.md) - How we bypass authentication
-- [Claude Code Integration](docs/USE_WITH_CLAUDE_CODE.md)
-- [Switching Between Free and Paid](docs/SWITCHING_BETWEEN_FREE_AND_PAID.md)
-- [Model Speed Guide](docs/MODEL_SPEED_GUIDE.md)
-
-**Deployment**:
-- [VPS Deployment](docs/VPS_DEPLOYMENT.md) - Production setup
-- [Cloudflare Setup](docs/CLOUDFLARE_SETUP.md) - DNS & SSL
-
----
-
-## 🐛 Troubleshooting
-
-**Windows**: "sudo: command not found"
-- You're in PowerShell/CMD, not WSL2
-- Open "Ubuntu" from Start Menu
-
-**"Command not found: uv"**
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc
+uv run pytest
 ```
 
-**"Connection refused"**
-```bash
-nim-status  # Check if running
-nim-start   # Start if needed
-```
+The suite in `tests/` covers the API routes, message conversion, parsers, rate limiting, model switching and the messaging layer. Some tests (model switching, Telegram) expect a running server or extra setup.
 
-**More help**: See [Windows Guide](docs/WINDOWS_INSTALLATION.md) or [User Guide](docs/USER_GUIDE.md)
+## Documentation
 
----
+- [Quick start](docs/QUICK_START.md), [Windows (WSL2)](docs/WINDOWS_INSTALLATION.md)
+- [User guide](docs/USER_GUIDE.md), [Model speed guide](docs/MODEL_SPEED_GUIDE.md)
+- [Use with Claude Code](docs/USE_WITH_CLAUDE_CODE.md)
+- [VPS deployment](docs/VPS_DEPLOYMENT.md), [Cloudflare setup](docs/CLOUDFLARE_SETUP.md)
 
-## 🙏 Attribution
+## Troubleshooting
 
-**Discovered via**: [@Gorden_Sun's X.com post](https://x.com/Gorden_Sun/status/1871808558591299801) about NVIDIA's free APIs
+- **`sudo: command not found` on Windows**: you are in PowerShell or CMD, not WSL2. Open Ubuntu from the Start menu.
+- **`command not found: uv`**: install uv with the command above, then `source ~/.bashrc`.
+- **Connection refused**: run `nim-status`, then `nim-start` if the server is not running.
 
-**Learned from**: [cc-nim](https://github.com/Alishahryar1/cc-nim) by [@Alishahryar1](https://github.com/Alishahryar1) - Original Claude Code + NVIDIA NIM concept
+## Attribution
 
-**This project**: Independent enhancement with significant improvements:
-- ✅ **No login required** - Discovered API-first mode bypass
-- ✅ Web UI (vs manual .env editing)
-- ✅ Instant switching (vs restart required)
-- ✅ 180+ models with speed indicators
-- ✅ Production deployment ready
-- ✅ Comprehensive documentation
-- ✅ 23 automated tests
+- Discovered via [@Gorden_Sun's post on X](https://x.com/Gorden_Sun/status/1871808558591299801) about NVIDIA's free NIM APIs.
+- Based on the idea of [cc-nim](https://github.com/Alishahryar1/cc-nim) by [@Alishahryar1](https://github.com/Alishahryar1) (Claude Code with NVIDIA NIM). This project adds the web UI, runtime model switching without restarts, the compatibility report, CLI helpers and deployment tooling.
 
 See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
 
----
+## Disclaimer
 
-## 📜 Disclaimer
-
-- **Open source & non-profit** - Educational/research purposes
-- **Not affiliated with NVIDIA** - Uses public NVIDIA NIM APIs
-- **Independent project** - Inspired by cc-nim, built from scratch
-- **Proper attribution** - Full credit to community contributors
-
-Questions? [GitHub Issues](https://github.com/bluehawana/nvidia-nim-switch-python/issues)
-
----
-
-## 📊 Stats
-
-✅ 23/23 tests passing | 🌟 180+ models | ⚡ <1s switching | 📖 15+ guides | 🐳 Docker ready
-
----
+An independent, non-commercial open-source project for education and research. Not affiliated with NVIDIA or Anthropic. Use of NVIDIA NIM is subject to NVIDIA's terms and your API key's limits.
 
 ## License
 
-MIT License - See [LICENSE](LICENSE)
-
----
-
-**Made with ❤️ for the open-source AI community**
+MIT. See [LICENSE](LICENSE).
