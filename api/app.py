@@ -31,6 +31,22 @@ logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
 
 
+async def _load_xai_models():
+    """Fetch the Grok models this XAI_API_KEY can use, for the model list."""
+    from .dependencies import get_provider
+    from config.model_presets import model_presets_manager
+
+    xai = get_provider().xai
+    if xai is None:
+        return
+    try:
+        ids = await xai.list_models()
+        model_presets_manager.set_xai_models(ids)
+        logger.info(f"xAI: {len(ids)} Grok models available")
+    except Exception as e:
+        logger.warning(f"xAI: could not list models ({e}); using defaults")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
@@ -121,6 +137,8 @@ async def lifespan(app: FastAPI):
     app.state.messaging_platform = messaging_platform
     app.state.message_handler = message_handler
     app.state.cli_manager = cli_manager
+
+    await _load_xai_models()
 
     yield
 

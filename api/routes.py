@@ -29,7 +29,7 @@ from .request_utils import (
 )
 from config.settings import Settings
 from config.model_presets import model_presets_manager
-from providers.nvidia_nim import NvidiaNimProvider
+from .dependencies import ProviderRouter
 from providers.exceptions import ProviderError
 from providers.logging_utils import log_request_compact
 
@@ -47,7 +47,7 @@ router = APIRouter()
 async def create_message(
     request_data: MessagesRequest,
     raw_request: Request,
-    provider: NvidiaNimProvider = Depends(get_provider),
+    provider: ProviderRouter = Depends(get_provider),
     settings: Settings = Depends(get_settings),
 ):
     """Create a message (streaming or non-streaming)."""

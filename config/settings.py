@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     # ==================== NVIDIA NIM Config ====================
     nvidia_nim_api_key: str = ""
 
+    # ==================== xAI (Grok) Config ====================
+    # Optional. Set to route models prefixed "xai/" (e.g. xai/grok-4.7) to xAI.
+    xai_api_key: str = ""
+    xai_base_url: str = "https://api.x.ai/v1"
+    # Comma-separated Grok model ids to list when the live list can't be fetched.
+    xai_models: str = ""
+
     # ==================== Model ====================
     # All requests are mapped to this single model by default
     model: str = "nvidia/llama-3.1-nemotron-70b-instruct"

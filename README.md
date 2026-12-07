@@ -1,11 +1,11 @@
 # NVIDIA NIM Switch
 
-A local model gateway that lets Claude Code run against NVIDIA NIM models, with a web UI and API to switch between 180+ models in under a second, without restarting the proxy.
+A local model gateway that lets Claude Code run against NVIDIA NIM models and xAI Grok, with a web UI and API to switch between 180+ models in under a second, without restarting the proxy.
 
 ```
-Claude Code  -->  Proxy (localhost:8089)  -->  NVIDIA NIM API
-                  Anthropic Messages API       OpenAI-compatible
-                  model switch via UI/API      182 models listed
+Claude Code  -->  Proxy (localhost:8089)  -->  NVIDIA NIM API   (182 models)
+                  Anthropic Messages API  \-> xAI API, Grok   (xai/* models)
+                  model switch via UI/API
 ```
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)]()
@@ -21,6 +21,7 @@ Working families include GLM-4.7, MiniMax M2.1, DeepSeek v3.1, Llama 3.1/3.2, Ge
 ## Features
 
 - **Anthropic-compatible endpoint**: `POST /v1/messages` and `/v1/messages/count_tokens`, translated to NVIDIA NIM's OpenAI-compatible API, with streaming (SSE), tool calls and reasoning ("think") output
+- **xAI Grok support**: set `XAI_API_KEY` and use any `xai/<model>` id (e.g. `xai/grok-4.7`); see [Grok (xAI)](#grok-xai)
 - **Sub-second model switching** from the web UI or API; the active model is stored in `config/current_model.json`
 - **Web UI** at `http://localhost:8089/` with search, filters and speed indicators per model
 - **Rate limiting** and configurable sampling parameters through environment variables
@@ -62,6 +63,23 @@ On Windows, install WSL2 and Ubuntu first, then follow the same steps inside Ubu
 
 Only `NVIDIA_NIM_API_KEY` is required. Optional variables in `.env.example` include `MODEL` (default model), `NVIDIA_NIM_RATE_LIMIT` / `NVIDIA_NIM_RATE_WINDOW`, sampling parameters (`NVIDIA_NIM_TEMPERATURE`, `NVIDIA_NIM_MAX_TOKENS`, ...), `HOST` and `PORT`.
 
+### Grok (xAI)
+
+Add your xAI key (from https://console.x.ai) to `.env`:
+
+```bash
+XAI_API_KEY="xai-..."
+MODEL="xai/grok-4.7"      # optional: make Grok the default for Claude Code
+```
+
+Any model id starting with `xai/` is sent to `https://api.x.ai/v1` with the prefix removed; every other id still goes to NVIDIA NIM, so both work side by side. On startup the proxy reads the Grok models your key can use from xAI's `GET /v1/models` and adds them to the model list and web UI. You can also pick one per session:
+
+```bash
+ANTHROPIC_BASE_URL=http://localhost:8089 ANTHROPIC_AUTH_TOKEN=local claude --model xai/grok-4.7
+```
+
+Streaming, tool calls and Grok's reasoning output are converted to the Anthropic format like NIM responses. NIM-only parameters (`NVIDIA_NIM_*` sampling defaults, NIM thinking flags) and stop sequences, which Grok reasoning models reject, are not sent to xAI.
+
 ## Usage
 
 ```bash
@@ -79,7 +97,7 @@ nim-switch     # switch model from the command line
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/v1/messages` | Anthropic Messages API, proxied to the current NIM model |
+| `POST` | `/v1/messages` | Anthropic Messages API, proxied to the current NIM or Grok model |
 | `POST` | `/v1/messages/count_tokens` | Token count |
 | `GET` | `/v1/models` | List models |
 | `GET` | `/v1/models/current` | Current model |
